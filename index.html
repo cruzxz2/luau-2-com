@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>death 2 com</title>
+<style>
+:root{color-scheme:dark;--bg:#0e0a12;--panel:#1a1221;--line:#3a2946;--text:#eee6f2;--dim:#a493ad;--hot:#ff3d7f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+header{padding:28px 20px 16px;border-bottom:3px solid var(--hot)}
+h1{margin:0;font:900 clamp(2.4rem,9vw,5rem)/1 Impact,"Arial Narrow",sans-serif}
+main{display:grid;grid-template-columns:220px 1fr;gap:20px;padding:20px}
+nav h2{font-size:.9rem;color:var(--dim);margin:14px 0 4px}
+button,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);padding:8px 12px}
+button{cursor:pointer}nav button{display:block;width:100%;text-align:left;border:0;background:none}
+button[aria-current]{background:var(--hot);color:var(--bg)}
+:focus-visible{outline:2px solid var(--hot)}
+form{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:200px}
+pre{background:var(--panel);border:1px solid var(--line);padding:14px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+@media(max-width:640px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>death 2 com</h1></header>
+<main><nav id="nav"></nav>
+<section><h2 id="title"></h2>
+<form id="form"><input id="q" autocomplete="off" required><button>Run lookup</button></form>
+<pre id="out">Pick a tool and enter a target.</pre>
+<button id="save">Add to case file</button> <button id="export">Export case file</button> <button id="clear">Clear case file</button>
+<p id="count"></p></section></main>
+<script>
+const groups={
+Discord:[['snowflake','Decode ID','User, server, channel or message ID'],['gap','Compare two IDs','Two IDs separated by a space'],['invite','Inspect invite','Invite link or code'],['widget','Server widget','Server ID']],
+Gaming:[['roblox','Roblox history and groups','Username'],['steam','Convert Steam ID','Any SteamID format'],['minecraft','Minecraft UUID','Player name']],
+Social:[['sweep','Username sweep','Username'],['bluesky','Bluesky handle history','name.bsky.social'],['github','GitHub profile','Username']],
+Web:[['dns','DNS records','example.com'],['rdap','Domain registration','example.com'],['certs','Certificate subdomains','example.com'],['wayback','Archived versions','URL']]};
+const $=id=>document.getElementById(id);
+let tool,last,run=0,notes=[];
+try{const s=JSON.parse(localStorage.getItem('d2c'));if(Array.isArray(s))notes=s}catch{}
+const count=()=>$('count').textContent=notes.length+' entries in case file';
+const store=()=>{try{localStorage.setItem('d2c',JSON.stringify(notes))}catch{}count()};
+function pick([id,label,hint],btn){
+  tool=id;last=null;run++;
+  $('title').textContent=label;$('q').placeholder=hint;$('out').textContent='Ready.';
+  document.querySelectorAll('nav button').forEach(b=>b.removeAttribute('aria-current'));
+  btn.setAttribute('aria-current','true');
+}
+for(const [g,list] of Object.entries(groups)){
+  $('nav').append(Object.assign(document.createElement('h2'),{textContent:g}));
+  for(const t of list){
+    const b=Object.assign(document.createElement('button'),{textContent:t[1]});
+    b.onclick=()=>pick(t,b);$('nav').append(b);
+  }
+}
+$('nav').querySelector('button').click();
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  const mine=++run,name=tool,q=$('q').value;
+  last=null;$('out').textContent='Looking...';
+  try{
+    const j=await(await fetch('/api/'+name+'?q='+encodeURIComponent(q))).json();
+    if(mine!==run)return;
+    if(j.error)throw new Error(j.error);
+    last={tool:name,query:q,at:new Date().toISOString(),data:j.data};
+    $('out').textContent=JSON.stringify(j.data,null,2);
+  }catch(err){if(mine===run)$('out').textContent='Lookup failed: '+err.message}
+};
+$('save').onclick=()=>{if(last){notes.push(last);last=null;store()}};
+$('clear').onclick=()=>{notes=[];store()};
+$('export').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));
+  a.download='death2com-case.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+count();
+</script></body></html>
